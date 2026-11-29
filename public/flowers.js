@@ -81,12 +81,14 @@
     ];
     const F = heads.length;
     const b = { F, head0: [], axis0: [], size: [], emax: [], base: [], edge: [], throat: [], speck: [],
-                phase: [], petalRot: [], windPhase: [], stemBase: [], stemCol: [] };
+                phase: [], petalRot: [], windPhase: [], stemBase: [], stemCol: [], ref: [] };
     for (const [hx, hy, sz, ci, em] of heads) {
       const bud = em < 0.5 ? 1 : 0;
       const hz = 0.25 - 0.22 * hy + U(-0.05, 0.05);
       b.head0.push([hx, 2.55 + hy, hz]);
-      b.axis0.push(norm3([hx * (0.28 + bud * 0.2), hy * 0.3 + 0.2 + bud * 0.7, 1 - bud * 0.55]));
+      const a0 = norm3([hx * (0.28 + bud * 0.2), hy * 0.3 + 0.2 + bud * 0.7, 1 - bud * 0.55]);
+      b.axis0.push(a0);
+      b.ref.push(norm3(cross3(a0, Math.abs(a0[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])));   // fixed once, at rest
       b.size.push(sz); b.emax.push(em);
       const p = PALETTE[ci];
       b.base.push(p[0]); b.edge.push(p[1]); b.throat.push(p[2]); b.speck.push(p[3]);
@@ -260,8 +262,10 @@
         const breathe = 1 - 0.035 * (0.5 + 0.5 * Math.sin(1.3 * t + B.windPhase[f]));
         const e = smoothstep((t - B.phase[f]) / BLOOM_TIME) * B.emax[f] * breathe;
         const L = B.size[f] * hs;
-        const helper = Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-        const e1 = norm3(cross3(ax, helper)), e2 = cross3(ax, e1);
+        // petal frame: the lily's resting frame carried along as it sways (never re-picked per
+        // frame, which used to flip one lily's petals round whenever its tilt crossed a threshold)
+        const r = B.ref[f], rd = r[0] * ax[0] + r[1] * ax[1] + r[2] * ax[2];
+        const e1 = norm3([r[0] - ax[0] * rd, r[1] - ax[1] * rd, r[2] - ax[2] * rd]), e2 = cross3(ax, e1);
         const spk = B.speck[f];
         const gmix = (1 - e) * 0.35;
         for (let k = 0; k < 6; k++) {
@@ -545,7 +549,7 @@
     const leg = (hx, ph, shade, thigh) => {
       const a = P.walk + ph;
       const sw = P.moving ? Math.sin(a) : 0, lift = P.moving ? Math.max(0, Math.cos(a)) : 0;
-      const fx = hx + 0.17 * sw * P.stride, fy = 0.08 + 0.14 * lift * P.stride;
+      const fx = hx + 0.17 * sw * P.stride + (hx > 0 ? 0.16 : -0.14) * P.reach, fy = 0.08 + 0.14 * lift * P.stride + 0.1 * P.reach;
       const limb = shC(hx, 0.46 + bob, fx, fy, 0.11);
       paint(limb, mul(CAL_WHITE, shade), 0);
       if (thigh) paint(limb, mul(thigh, shade), 0, { minY: 0.3 + bob });
@@ -913,12 +917,23 @@
     return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2;
   }
 
-  // where the cat is at time t: trot in, skid to a stop, stand and talk, wind up, zoom off
-  const BRAKE_AT = 1.85, STOP_AT = 2.2, LEAVE_WINDUP = 0.3;
+  // where the cat is at time t: bounce in with little hops, stand and talk, wind up, zoom off
+  const LEAVE_WINDUP = 0.3;
+  // the hop-in: each hop is a leap through the air, then a squishy landing that is also
+  // the crouch for the next one. Heights alternate small/big so it looks playful.
+  const HOP_H = [0.65, 1.0, 0.7, 1.1, 0.5], HOP_T = WALK_IN / HOP_H.length, HOP_AIR = 0.7;
+  function hopAt(t) {        // -> { i: which hop, air: 0..1 while airborne or -1, land: 0..1 on the ground }
+    const i = Math.min(HOP_H.length - 1, Math.floor(Math.max(0, t) / HOP_T));
+    const u = clamp(t / HOP_T - i, 0, 1);
+    return u < HOP_AIR ? { i, air: u / HOP_AIR, land: -1 } : { i, air: -1, land: (u - HOP_AIR) / (1 - HOP_AIR) };
+  }
   function catX(t, start, mid, end) {
     const d = mid - start;
-    if (t < BRAKE_AT) return start + d * 0.94 * Math.max(0, t) / BRAKE_AT;
-    if (t < STOP_AT) { const u = (t - BRAKE_AT) / (STOP_AT - BRAKE_AT); return start + d * (0.94 + 0.06 * (1 - (1 - u) ** 2)); }
+    if (t < WALK_IN) {
+      const h = hopAt(t), n = HOP_H.length;
+      const p = h.air >= 0 ? h.air * (0.85 + 0.15 * h.air) : 1;   // eases a touch into each landing
+      return start + d * (h.i + p) / n;
+    }
     const te = t - WALK_IN - TALK - LEAVE_WINDUP;
     if (te <= 0) return mid;
     return mid + (end - mid) * Math.pow(Math.min(1, te / (WALK_OUT - LEAVE_WINDUP)), 1.7);
@@ -938,7 +953,7 @@
     const walk = (x - start) / sx * 3.4;
     const breathe = 0.014 * Math.sin(t * 3.2);
     const P = {
-      t, walk, moving, stride: 1, hop: 0, sqx: 1 - breathe, sqy: 1 + breathe, lean: 0,
+      t, walk, moving, stride: 1, hop: 0, reach: 0, sqx: 1 - breathe, sqy: 1 + breathe, lean: 0,
       headTilt: 0, headBob: 0, bob: 0, mouth: 0, happy: false, blink: (t % 3.1) < 0.12,
       wave: 0, wavePh: 0, earTwitch: Math.max(0, Math.sin(((t % 2.7) / 0.25) * Math.PI)) * ((t % 2.7) < 0.25 ? 1 : 0),
       tailWag: 1, tailSpeed: 4,
@@ -953,11 +968,24 @@
       P.stride = Math.min(1.4, 0.85 + speed * 0.1);
       P.tailSpeed = 5 + speed;
     }
-    const stopAge = t - BRAKE_AT;                     // skid: leans back, wobbles, settles
-    if (stopAge > 0 && t < WALK_IN) {
-      P.lean += 0.2 * wobble(stopAge, 7.5, 3.2);
-      const sq = 0.08 * wobble(t - STOP_AT, 14, 6);
-      P.sqy -= sq; P.sqx += sq * 0.6;
+    let hop = null;
+    if (t < WALK_IN) {                                // hopping in instead of trotting
+      hop = hopAt(t);
+      P.moving = false; P.bob = 0; P.stride = 1;
+      if (hop.air >= 0) {                             // airborne: stretch on the way up and down, round at the top
+        const a = hop.air, arc = Math.sin(Math.PI * a);
+        P.hop = HOP_H[hop.i] * arc;
+        P.sqy = 1 + 0.13 * Math.abs(Math.cos(Math.PI * a)); P.sqx = 1 / P.sqy;
+        P.lean = -0.16 * Math.cos(Math.PI * a);       // nose up on take-off, nose down to land
+        P.reach = arc;                                // paws stretched out front and back
+        P.headTilt = 0.08 * Math.cos(Math.PI * a);
+        P.headBob = -0.05 * arc;                      // the head lags behind the leap
+        P.tailSpeed = 9;
+      } else {                                        // landing squish, which is also the next crouch
+        const sq = Math.sin(Math.PI * hop.land) * (hop.i === HOP_H.length - 1 ? 0.6 : 1);
+        P.sqy = 1 - 0.17 * sq; P.sqx = 1 + 0.11 * sq;
+        P.headBob = -0.06 * sq;
+      }
     }
 
     let bubble = 0;
@@ -990,7 +1018,10 @@
     }
 
     drawCat(x, gy, s, P);
-    drawDust(x - 0.1 * sx, gy, s, t - STOP_AT + 0.15, 1);                    // skid puff in front
+    if (hop && hop.land >= 0) {                                               // a soft puff at each landing
+      const age = hop.land * HOP_T * (1 - HOP_AIR) + 0.1;
+      drawDust(x + 0.1 * sx, gy, s, age, 1); drawDust(x - 0.6 * sx, gy, s, age, -1);
+    }
     drawDust(x - 0.4 * sx, gy, s, te - LEAVE_WINDUP, -1);                     // push-off puff behind
     if (te > LEAVE_WINDUP) drawSpeedLines(x, gy, s, speed, t);
     const [bc, br] = catToScreen(x, gy, s, P, 1.2, 2.4, true);
