@@ -177,8 +177,12 @@
       color: var(--slate);
     }
     .fl-foot { justify-content: space-between; }
-    .fl-song {
-      padding: calc(2px * var(--folder-scale)) calc(6px * var(--folder-scale));
+    /* the footer pills ("♪ Heartbeat", "✦ Exam passed"): a fixed height with the text centred,
+       so a symbol drawn from a fallback font (with its own line height) can't make one taller */
+    .fl-song, .hx-chip {
+      display: inline-flex; align-items: center; box-sizing: border-box;
+      height: calc(13.5px * var(--folder-scale)); line-height: 1;
+      padding: 0 calc(6px * var(--folder-scale));
       border-radius: 999px;
       background: rgba(58, 80, 107, 0.12);
       color: var(--slate);
@@ -350,14 +354,6 @@
     @media (prefers-reduced-motion: reduce) { .hx-pic::after { display: none; } }
     .hx-pic .up-spark { color: #fff4e6; opacity: 0.9; }
     .up-badge.hx-badge { background: var(--sky); color: var(--night); }
-    .hx-chip {
-      padding: calc(2px * var(--folder-scale)) calc(6px * var(--folder-scale));
-      border-radius: 999px;
-      background: rgba(58, 80, 107, 0.12);
-      color: var(--slate);
-      font-size: calc(7px * var(--folder-scale));
-      white-space: nowrap;
-    }
     #c { transition: opacity 0.5s ease; }
     #c.leaving { opacity: 0; }
 
