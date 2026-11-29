@@ -3,7 +3,7 @@
 An animated ASCII lily bouquet website.
 
 It opens on a little blue folder labelled **"For Asmaa"**. Tap it and three papers come
-out: the **"Flowers for her"** card (a peek at the bouquet, a "new" badge, a little note and the song),
+out: the **"Flowers for u"** card (a peek at the bouquet, a little note and the song),
 the **"Hunter License"** card (a thank-you for Hunter × Hunter, with a peek at the license), and an
 **"Upcoming"** placeholder card (skeleton picture and lines, a "soon" badge). Tapping the Flowers card
 opens the flowers page; tapping the Hunter License card opens the license page, where the license is a

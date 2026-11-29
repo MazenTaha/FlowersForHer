@@ -1440,7 +1440,7 @@
   }
 
   // ------------------------------------------------------------- two pages
-  // Home is the folder (welcome.js). "Flowers for her" is its own page at #flowers: the cat,
+  // Home is the folder (welcome.js). "Flowers for u" is its own page at #flowers: the cat,
   // the bouquet, Re-bloom, the sound control, the home button, and the music, which only
   // ever plays there. A direct link to #flowers opens it with "tap to open" (phones need a
   // tap before music); the browser's back/forward buttons move between the two pages.
@@ -1569,7 +1569,7 @@
       setTimeout(gateReady, 10000);      // YouTube very slow or blocked: open without music
     }
     if (welcome) {
-      // the folder's "Flowers for her" polaroid opens the flowers page
+      // the folder's "Flowers for u" polaroid opens the flowers page
       welcome.connect(() => {
         if (gateLoading || !gateWaiting) return null;
         gateWaiting = false;

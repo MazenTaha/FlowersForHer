@@ -1,4 +1,4 @@
-// The opening screen: a little folder. Tap it to open, then tap the "Flowers for her"
+// The opening screen: a little folder. Tap it to open, then tap the "Flowers for u"
 // paper and the page begins (cat, then lilies, with the music). That tap is also what lets
 // phones play the song, so flowers.js only starts once it happens.
 //
@@ -74,15 +74,14 @@
   }
 
   // ---------------------------------------------------------------- the papers
-  // the one real card: the bouquet, its name with a "new" badge, a little note, and the song
+  // the one real card: the bouquet, its name, a little note, and the song
   const flowers = h("div", { className: "paper polaroid" },
     h("span", { className: "fl-pic" },
       h("img", { src: "bouquet.webp", alt: "A bouquet of ASCII lilies", draggable: false }),
       h("span", { className: "up-spark s1", "aria-hidden": "true" }, "✦"),
       h("span", { className: "up-spark s2", "aria-hidden": "true" }, "✦")),
     h("span", { className: "up-row" },
-      h("span", { className: "up-title fl-title" }, "Flowers for her"),
-      h("span", { className: "up-badge fl-badge" }, "new")),
+      h("span", { className: "up-title fl-title" }, "Flowers for u")),
     h("span", { className: "fl-desc" }, "A little bouquet of lilies, blooming just for you"),
     h("span", { className: "up-foot fl-foot" },
       h("span", { className: "fl-song" }, "♪ Heartbeat"),
