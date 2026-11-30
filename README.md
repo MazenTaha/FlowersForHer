@@ -59,9 +59,12 @@ Options go in the URL:
 
 Once the lilies have bloomed, a **Re-bloom** button appears at the bottom; it
 regrows the bouquet from the start (without replaying the cat). Next to it, a little round
-**lily button** switches looks: the bouquet breaks into sparkles that swirl together into
-a bud, which opens as one big red lily written in "lily let it bloom" (yellow tips, rising
-stamens, letters drifting up like pollen). Tap it again to go back to the bouquet. The small **home**
+**flower button** switches to a bunch of **yellow tulips**: the lilies break into sparkles
+that swirl together at the bottom, and from there a bouquet grows in kraft paper with cream
+tissue and a white satin bow: tulips in gold, lemon, butter and sunflower yellow (some
+buds, some open cups with dark stamens, two with orange flamed edges), broad blue-green
+leaves, baby's breath, petals drifting down and little glints on the petals. Tap it again
+to go back to the lilies. The small **home**
 button in the top-left corner fades the flowers and the song out and brings the folder
 back.
 

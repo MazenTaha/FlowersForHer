@@ -74,8 +74,8 @@
     }
     #rebloom:active { transform: translate(-50%, 2px) scale(0.97); }
     #rebloom:focus-visible { outline: 2px solid var(--peach); outline-offset: 3px; }
-    /* the little lily button: switches between the bouquet and the big red lily.
-       Its icon shows the look you'd switch to. */
+    /* the little round button: switches between the lilies and the yellow tulips.
+       Its icon shows the flowers you'd switch to. */
     #lilyswap {
       position: fixed;
       right: calc(18px + env(safe-area-inset-right));
@@ -95,9 +95,9 @@
       transition: opacity 0.6s ease, transform 0.6s ease, visibility 0s linear 0.6s,
                   background-color 0.2s ease, box-shadow 0.2s ease;
       -webkit-tap-highlight-color: transparent;
-      --petal: #ff3b24; --heart: #ffd23f;
+      --petal: #f58fbd; --heart: #fff1b8;
     }
-    #lilyswap[data-next="1"] { --petal: #f58fbd; --heart: #fff1b8; }
+    #lilyswap[data-next="2"] .ico-lily, #lilyswap[data-next="1"] .ico-tulip { display: none; }
     #lilyswap.show {
       opacity: 1;
       visibility: visible;
@@ -111,6 +111,10 @@
     #lilyswap svg { width: 28px; height: 28px; display: block; overflow: visible; }
     #lilyswap .petals { fill: var(--petal); stroke: rgba(11, 19, 43, 0.35); stroke-width: 0.6; transition: fill 0.4s ease; }
     #lilyswap .heart { fill: var(--heart); transition: fill 0.4s ease; }
+    #lilyswap .cup { fill: #ffcf2e; stroke: rgba(11, 19, 43, 0.35); stroke-width: 0.6; stroke-linejoin: round; }
+    #lilyswap .cup-in { fill: #ffe98a; }
+    #lilyswap .stem { stroke: #7cc46a; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+    #lilyswap .leaf { fill: #6fb86a; }
     #lilyswap::after {                    /* a tiny sparkle that twinkles on the corner */
       content: "✦";
       position: absolute;
@@ -517,8 +521,14 @@
 <body>
   <canvas id="c" role="img" aria-label="A calico cat says hello, then a bouquet of lilies blooms"></canvas>
   <button id="rebloom" type="button">Re-bloom</button>
-  <button id="lilyswap" type="button" data-next="2" aria-label="Switch to the big red lily" title="Switch lilies">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+  <button id="lilyswap" type="button" data-next="2" aria-label="Switch to the yellow tulips" title="Switch flowers">
+    <svg class="ico-tulip" viewBox="0 0 24 24" aria-hidden="true">
+      <path class="leaf" d="M12 21.5c-3.2-.6-5.3-2.6-6-5.4 2.7.2 4.8 1.7 6 4.1z"/>
+      <path class="stem" d="M12 14.5v8"/>
+      <path class="cup" d="M6.6 6.2c-.4 4.6 1.6 8.4 5.4 8.4s5.8-3.8 5.4-8.4l-2.6 2.3L12 3.6 9.2 8.5z"/>
+      <path class="cup-in" d="M9.2 8.5 12 3.6l2.8 4.9c-.3 2.6-1.3 4.3-2.8 4.3s-2.5-1.7-2.8-4.3z"/>
+    </svg>
+    <svg class="ico-lily" viewBox="0 0 24 24" aria-hidden="true">
       <g class="petals">
         <ellipse cx="12" cy="6" rx="2.7" ry="5"/>
         <ellipse cx="12" cy="6" rx="2.7" ry="5" transform="rotate(60 12 12)"/>
