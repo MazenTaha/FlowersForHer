@@ -84,7 +84,7 @@
       h("span", { className: "up-title fl-title" }, "Flowers for u")),
     h("span", { className: "fl-desc" }, "A little bouquet of lilies, blooming just for you"),
     h("span", { className: "up-foot fl-foot" },
-      h("span", { className: "fl-song" }, "♪ Heartbeat"),
+      h("span", { className: "fl-song" }, h("span", { className: "pill-ico", "aria-hidden": "true" }, "♪"), "Heartbeat"),
       h("span", { className: "up-heart", "aria-hidden": "true" }, "<3")));
 
   // a thank-you for Hunter x Hunter, with her very own Hunter License inside
@@ -98,7 +98,7 @@
       h("span", { className: "up-badge hx-badge" }, "yours")),
     h("span", { className: "fl-desc" }, "Thank you for getting me into HxH :)) Here's your very own Hunter License"),
     h("span", { className: "up-foot fl-foot" },
-      h("span", { className: "hx-chip" }, "✦ Exam passed"),
+      h("span", { className: "hx-chip" }, h("span", { className: "pill-ico", "aria-hidden": "true" }, "✦"), "Exam passed"),
       h("span", { className: "up-heart", "aria-hidden": "true" }, "<3")));
 
   // placeholder cards for what's coming next: a skeleton picture with a little icon, a title

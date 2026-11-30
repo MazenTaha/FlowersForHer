@@ -236,10 +236,11 @@
       color: var(--slate);
     }
     .fl-foot { justify-content: space-between; }
-    /* the footer pills ("♪ Heartbeat", "✦ Exam passed"): a fixed height with the text centred,
-       so a symbol drawn from a fallback font (with its own line height) can't make one taller */
+    /* the footer pills ("♪ Heartbeat", "✦ Exam passed"): a fixed height with the text centred.
+       The symbol sits in its own fixed box, so one drawn from a fallback font (with its own
+       width and line height) can't push the words off centre or change the spacing */
     .fl-song, .hx-chip {
-      display: inline-flex; align-items: center; box-sizing: border-box;
+      display: inline-flex; align-items: center; box-sizing: border-box; gap: 0.3em;
       height: calc(13.5px * var(--folder-scale)); line-height: 1;
       padding: 0 calc(6px * var(--folder-scale));
       border-radius: 999px;
@@ -248,6 +249,8 @@
       font-size: calc(7px * var(--folder-scale));
       white-space: nowrap;
     }
+    .pill-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 0.6em; height: 1em; line-height: 1; }
+    .hx-chip .pill-ico { font-size: 0.74em; width: 0.81em; }   /* the star is drawn bigger than the note */
     /* "Upcoming" placeholder cards: skeleton blocks with a soft shimmer */
     .upcoming { padding: 7% 7% 9%; gap: calc(5px * var(--folder-scale)); }
     .sk {
