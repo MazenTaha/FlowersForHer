@@ -58,7 +58,10 @@ Options go in the URL:
 | `folder=0`          | `?folder=0`                  | skip the folder ("tap to open")     |
 
 Once the lilies have bloomed, a **Re-bloom** button appears at the bottom; it
-regrows the bouquet from the start (without replaying the cat). The small **home**
+regrows the bouquet from the start (without replaying the cat). Next to it, a little round
+**lily button** switches looks: the bouquet breaks into sparkles that swirl together into
+a bud, which opens as one big red lily written in "lily let it bloom" (yellow tips, rising
+stamens, letters drifting up like pollen). Tap it again to go back to the bouquet. The small **home**
 button in the top-left corner fades the flowers and the song out and brings the folder
 back.
 

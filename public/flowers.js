@@ -7,7 +7,8 @@
  *
  * URL options:  ?say=Asmaa!   ?message=For%20you   ?intro=0   ?tint=0.45   ?seed=7   ?music=0   ?yt=VIDEO_ID
  * Music: "Heartbeat" (invisible YouTube player) starts together with the flowers (volume: top right).
- * Keys: Space = pause, R = restart. The "Re-bloom" button regrows the flowers.
+ * Keys: Space = pause, R = restart. The "Re-bloom" button regrows the flowers; the little
+ * lily button turns the bouquet into one big red "lily let it bloom" lily and back.
  */
 "use strict";
 
@@ -32,6 +33,9 @@
   const RAMP_IDX = Array.from(RAMP, charIndex);
   Array.from("-=.oO" + MESSAGE, charIndex);   // dust, speed lines, message: known before the first frame
   const STAR_IDX = Array.from(STAR_CHARS, charIndex);
+  const LILY_TEXT = "lily-let-it-bloom ";                 // the second look is written in these
+  const TEXT_IDX = Array.from(LILY_TEXT, charIndex);
+  const POLLEN_IDX = Array.from(LILY_TEXT.replace(/[ -]/g, ""), charIndex);
   for (const ch of SAY + MESSAGE + "-#@") charIndex(ch);
 
   // ---------------------------------------------------------------- helpers
@@ -385,13 +389,13 @@
   // ================================================================ frame grid
   let cols = 0, rows = 0, aspect = 2;
   let IDX = new Int32Array(0), RGB = new Uint8Array(0);
-  let ZB = new Float32Array(0), WIN = new Int32Array(0), IG = new Int32Array(0);
+  let ZB = new Float32Array(0), WIN = new Int32Array(0), IG = new Int32Array(0), HM = new Uint8Array(0);
   let stars = null;
 
   function resizeGrid(c, r) {
     cols = c; rows = r;
     IDX = new Int32Array(c * r); RGB = new Uint8Array(c * r * 3);
-    ZB = new Float32Array(c * r); WIN = new Int32Array(c * r); IG = new Int32Array(c * r);
+    ZB = new Float32Array(c * r); WIN = new Int32Array(c * r); IG = new Int32Array(c * r); HM = new Uint8Array(c * r);
     const rnd = mulberry32(3);
     const n = Math.floor(c * r * 0.006);
     const pastel = [[255, 200, 228], [222, 208, 255], [255, 250, 236], [200, 236, 255]];
@@ -418,16 +422,31 @@
 
   const ZS = new Float32Array(CAP);      // depth of every point (reused every frame)
   let sparkle = 12345;                   // state of the little random generator for the shimmer
+  const bouquetScale = () => Math.min(rows / 4.9, cols / (3.9 * aspect));
   function drawBouquet(B, t) {
     bouquetPoints(B, t);
-    const ay = 0.22 * Math.sin(TAU * t / 20), axr = 0.16;
+    shadePoints(0.22 * Math.sin(TAU * t / 20), 0.16, 2.2, bouquetScale(), false);
+  }
+
+  // where a world point lands on the grid for a given view (same maths as shadePoints)
+  function project(ay, axr, yOff, scale, X, Y, Z) {
+    const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(axr), sx = Math.sin(axr);
+    Y -= yOff;
+    const x = cy * X + sy * Z, y = sx * sy * X + cx * Y - sx * cy * Z, z = -cx * sy * X + sx * Y + cx * cy * Z;
+    const f = 12 / (12 - z);
+    return [cols / 2 + x * f * scale * aspect, rows / 2 - y * f * scale];
+  }
+
+  // Turn the point buffer into coloured characters: rotate (yaw ay, tilt axr), project,
+  // keep the nearest point per cell, light it. `text` = the second look: the letters of
+  // "lily let it bloom" fill the shape, and light only changes their colour.
+  function shadePoints(ay, axr, yOff, scale, text) {
     const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(axr), sx = Math.sin(axr);
     // M = Rx(axr) * Ry(ay)
     const M = [cy, 0, sy, sx * sy, cx, -sx * cy, -cx * sy, sx, cx * cy];
-    const scale = Math.min(rows / 4.9, cols / (3.9 * aspect));
     ZB.fill(-1e9); WIN.fill(-1);
     for (let i = 0; i < np; i++) {
-      const k = i * 3, X = PP[k], Y = PP[k + 1] - 2.2, Z = PP[k + 2];
+      const k = i * 3, X = PP[k], Y = PP[k + 1] - yOff, Z = PP[k + 2];
       const x = M[0] * X + M[1] * Y + M[2] * Z, y = M[3] * X + M[4] * Y + M[5] * Z, z = M[6] * X + M[7] * Y + M[8] * Z;
       const f = 12 / (12 - z);
       const ix = Math.floor(cols / 2 + x * f * scale * aspect), iy = Math.floor(rows / 2 - y * f * scale);
@@ -469,8 +488,230 @@
             (r > 0 && (q = IG[c - cols]) >= 0 && q !== id && ZB[c - cols] > z + 0.04)) {
           ri = Math.max(ri - 3, 0); m *= 0.55;
         }
-        setCell(c, RAMP_IDX[ri], PC[k] * m, PC[k + 1] * m, PC[k + 2] * m);
+        if (text) { m = (m - 0.55) * 1.25 + 0.5; setCell(c, TEXT_IDX[c % TEXT_IDX.length], PC[k] * m, PC[k + 1] * m, PC[k + 2] * m); }
+        else setCell(c, RAMP_IDX[ri], PC[k] * m, PC[k + 1] * m, PC[k + 2] * m);
       }
+    }
+  }
+
+  // ======================================================= the second look: one big lily
+  // A single red lily written in "lily let it bloom": a bud grows where the particles
+  // gather, opens with its petals curling back to yellow tips, long yellow stamens rise,
+  // letters drift up like pollen, and it turns slowly with a soft glow around it.
+  const N2U = 72, N2V = 25;                  // finer petal grid: this lily fills the screen
+  const LILY_GROW = 2.4, LILY_OPEN_AT = 2.1, LILY_OPEN = 3.6;
+  const LILY_BLOOMED = 6.4;                  // seconds until it's open (the buttons come back)
+  const LILY_YOFF = 0.16;
+  const lilyScale = () => Math.min(rows / 2.6, cols / (2.1 * aspect));
+  const lilyView = (tb) => [0.42 * Math.sin(TAU * tb / 18), 0.14];   // slow turn, slight tilt
+  const LT = (() => {
+    const u = Float64Array.from({ length: N2U }, (_, i) => i / (N2U - 1));
+    const v = Float64Array.from({ length: N2V }, (_, j) => -1 + 2 * j / (N2V - 1));
+    const theta = u.map((x) => 0.28 * Math.PI + 0.6 * Math.PI * x * x);      // curls back hard
+    const cr = new Float64Array(N2U), cz = new Float64Array(N2U);
+    let sr = 0, sz = 0;
+    for (let i = 0; i < N2U; i++) {
+      sr += Math.sin(theta[i]); sz += Math.cos(theta[i]);
+      cr[i] = sr / (N2U - 1); cz[i] = sz / (N2U - 1);
+    }
+    const col = new Float32Array(N2U * N2V * 3);
+    const RED = [255, 42, 26], TIP = [255, 206, 58], THROAT = [255, 110, 40];
+    for (let i = 0; i < N2U; i++) for (let j = 0; j < N2V; j++) {
+      const tip = Math.pow(smoothstep((u[i] - 0.55) / 0.45), 1.3);
+      const th = 0.5 * clamp(1 - u[i] / 0.18, 0, 1);
+      const edge = 1 - 0.28 * v[j] * v[j];
+      const q = (i * N2V + j) * 3;
+      for (let c = 0; c < 3; c++) col[q + c] = ((RED[c] * (1 - tip) + TIP[c] * tip) * (1 - th) + THROAT[c] * th) * edge;
+    }
+    return {
+      u, v, cr, cz, col,
+      cth: theta.map(Math.cos), sth: theta.map(Math.sin),
+      Rp: u.map((x) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(x, 0.85))), 0.75)),
+      Wp: u.map((x) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(x, 0.62))), 0.8)),
+      cdv: v.map((x) => Math.cos(x * (Math.PI / 6) * 1.04)), sdv: v.map((x) => Math.sin(x * (Math.PI / 6) * 1.04)),
+    };
+  })();
+  const lilyOpen = (tb) => smoothstep((tb - LILY_OPEN_AT) / LILY_OPEN);
+
+  function lilyPoints(tb) {
+    np = 0;
+    const gs = smoothstep(tb / LILY_GROW), L = 0.06 + 0.94 * gs;
+    const eo = lilyOpen(tb), e = eo * (1 - 0.035 * (0.5 + 0.5 * Math.sin(1.3 * tb)));
+    // the bud points up; opening, the flower turns its face to us
+    const ax = norm3([0.05 * Math.sin(0.7 * tb), 1 - 0.32 * eo, 0.12 + 0.9 * eo]);
+    const rd = ax[0];                                        // reference [1,0,0] carried along
+    const e1 = norm3([1 - ax[0] * rd, -ax[1] * rd, -ax[2] * rd]), e2 = cross3(ax, e1);
+    const hd = [0, 0.03 * Math.sin(1.1 * tb), 0];
+    for (let k = 0; k < 6; k++) {
+      const phi = 0.12 + k * Math.PI / 3, cp = Math.cos(phi), sp = Math.sin(phi);
+      const rk0 = cp * e1[0] + sp * e2[0], rk1 = cp * e1[1] + sp * e2[1], rk2 = cp * e1[2] + sp * e2[2];
+      const tk0 = -sp * e1[0] + cp * e2[0], tk1 = -sp * e1[1] + cp * e2[1], tk2 = -sp * e1[2] + cp * e2[2];
+      const inner = k % 2 === 0, wf = inner ? 1 : 0.82, lf = inner ? 1 : 0.96;
+      const LR = L * 0.31, LW = L * 0.3 * wf;
+      for (let i = 0; i < N2U; i++) {
+        const u = LT.u[i], R = LR * LT.Rp[i], wdt = LW * LT.Wp[i], Cc = L * 1.05 * lf * u;
+        const Aoi = L * lf * (0.05 + LT.cr[i]), Coi = L * lf * LT.cz[i];
+        for (let j = 0; j < N2V; j++) {
+          const v = LT.v[j];
+          const Ac = R * LT.cdv[j], Bc = R * LT.sdv[j];
+          const gr = 0.3 * wdt * v * v;
+          const ruffle = 0.03 * L * Math.sin(u * 26 + k * 2) * Math.pow(Math.abs(v), 1.5);
+          const Ao = Aoi - LT.cth[i] * gr, Bo = v * wdt, Co = Coi + LT.sth[i] * gr + ruffle;
+          const A = Ac + (Ao - Ac) * e, Bb = Bc + (Bo - Bc) * e, C = Cc + (Co - Cc) * e;
+          const q = (i * N2V + j) * 3;
+          GP[q] = hd[0] + A * rk0 + Bb * tk0 + C * ax[0];
+          GP[q + 1] = hd[1] + A * rk1 + Bb * tk1 + C * ax[1];
+          GP[q + 2] = hd[2] + A * rk2 + Bb * tk2 + C * ax[2];
+          GC[q] = LT.col[q]; GC[q + 1] = LT.col[q + 1]; GC[q + 2] = LT.col[q + 2];
+        }
+      }
+      emitGrid(N2U, N2V, -1, 400 + k);
+    }
+    // stamens (rising and spreading, glowing anthers) and the pistil
+    const st = smoothstep((e - 0.15) / 0.6);
+    if (st > 0) {
+      const Ls = L * 1.0 * st;
+      for (let k = 0; k < 6; k++) {
+        const ph = 0.12 + k * Math.PI / 3 + Math.PI / 6, cph = Math.cos(ph), sph = Math.sin(ph);
+        const r0 = cph * e1[0] + sph * e2[0], r1 = cph * e1[1] + sph * e2[1], r2 = cph * e1[2] + sph * e2[2];
+        let x = 0, y = 0, z = 0;
+        for (let i = 0; i < 44; i++) {
+          const s = i / 43, a = Ls * 0.88 * s, r = Ls * 0.42 * Math.pow(s, 1.6);
+          x = hd[0] + ax[0] * a + r0 * r; y = hd[1] + ax[1] * a + r1 * r; z = hd[2] + ax[2] * a + r2 * r;
+          add(x, y, z, 0, 0, 0, 255, 224, 96, 0.88, 410 + k);
+        }
+        const t0 = -sph * e1[0] + cph * e2[0], t1 = -sph * e1[1] + cph * e2[1], t2 = -sph * e1[2] + cph * e2[2];
+        for (let i = 0; i < 10; i++) {
+          const s = (i / 9 - 0.5) * 0.12 * Ls;
+          for (let o = 0; o < 7; o++) add(x + t0 * s + STAMEN_OFF[o][0] * 0.018 * Ls, y + t1 * s + STAMEN_OFF[o][1] * 0.018 * Ls,
+                                          z + t2 * s + STAMEN_OFF[o][2] * 0.018 * Ls, 0, 0, 0, 255, 150, 36, 0.82, 416 + k);
+        }
+      }
+      let x = 0, y = 0, z = 0;
+      for (let i = 0; i < 44; i++) {
+        const s = i / 43;
+        x = hd[0] + ax[0] * Ls * 0.95 * s + e1[0] * 0.06 * Ls * s * s;
+        y = hd[1] + ax[1] * Ls * 0.95 * s + e1[1] * 0.06 * Ls * s * s;
+        z = hd[2] + ax[2] * Ls * 0.95 * s + e1[2] * 0.06 * Ls * s * s;
+        add(x, y, z, 0, 0, 0, 255, 238, 150, 0.8, 422);
+      }
+      for (let o = 0; o < STAMEN_OFF.length; o++) add(x + STAMEN_OFF[o][0] * 0.03 * Ls, y + STAMEN_OFF[o][1] * 0.03 * Ls,
+                                                      z + STAMEN_OFF[o][2] * 0.03 * Ls, 0, 0, 0, 225, 255, 120, 0.7, 423);
+    }
+    return { ax, Ls: L * st, e: eo };
+  }
+
+  // soft glow: dim letters in the two rings of cells around the lily
+  function drawHalo() {
+    const n = cols * rows;
+    for (let c = 0; c < n; c++) HM[c] = WIN[c] >= 0 ? 3 : 0;
+    for (let pass = 2; pass >= 1; pass--) {
+      for (let r = 0; r < rows; r++) for (let cc = 0; cc < cols; cc++) {
+        const c = r * cols + cc;
+        if (HM[c]) continue;
+        const want = pass + 1;
+        if ((cc > 0 && HM[c - 1] === want) || (cc + 1 < cols && HM[c + 1] === want) ||
+            (r > 0 && HM[c - cols] === want) || (r + 1 < rows && HM[c + cols] === want) ||
+            (pass === 2 && ((r > 0 && cc > 0 && HM[c - cols - 1] === 3) || (r > 0 && cc + 1 < cols && HM[c - cols + 1] === 3) ||
+                            (r + 1 < rows && cc > 0 && HM[c + cols - 1] === 3) || (r + 1 < rows && cc + 1 < cols && HM[c + cols + 1] === 3)))) HM[c] = pass;
+      }
+    }
+    for (let c = 0; c < n; c++) {
+      const h = HM[c];
+      if (h === 2) setCell(c, TEXT_IDX[c % TEXT_IDX.length], 120, 22, 14);
+      else if (h === 1) setCell(c, TEXT_IDX[c % TEXT_IDX.length], 58, 10, 8);
+    }
+  }
+
+  // pollen: yellow letters floating up from the stamens
+  const POLLEN = 84;
+  function drawPollen(tb, info, view, scale) {
+    const k = smoothstep((tb - LILY_OPEN_AT - 2.2) / 1.6);
+    if (k <= 0) return;
+    const top = [info.ax[0] * info.Ls * 0.8, info.ax[1] * info.Ls * 0.8, info.ax[2] * info.Ls * 0.8];
+    for (let i = 0; i < POLLEN; i++) {
+      const h1 = Math.sin(i * 12.9898) * 43758.5453, h2 = Math.sin(i * 78.233) * 12543.1;
+      const r1 = h1 - Math.floor(h1), r2 = h2 - Math.floor(h2);
+      const p = (tb * (0.1 + 0.12 * r2) + r1) % 1;
+      const X = top[0] + (r1 - 0.5) * 0.9 + 0.07 * Math.sin(2.1 * tb + i);
+      const Y = top[1] - 0.1 + p * 1.1;
+      const Z = top[2] + (r2 - 0.5) * 0.5;
+      const [px, py] = project(view[0], view[1], LILY_YOFF, scale, X, Y, Z);
+      const c = Math.floor(px), r = Math.floor(py);
+      if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+      const b = k * Math.pow(Math.sin(Math.PI * p), 0.9) * (0.8 + 0.2 * Math.sin(9 * tb + i));
+      setCell(r * cols + c, POLLEN_IDX[i % POLLEN_IDX.length], 255 * b, 222 * b, 96 * b);
+    }
+  }
+
+  function drawLily(tb) {
+    const info = lilyPoints(tb), view = lilyView(tb), scale = lilyScale();
+    shadePoints(view[0], view[1], LILY_YOFF, scale, true);
+    drawHalo();
+    drawPollen(tb, info, view, scale);
+  }
+
+  // ===================================================== switching between the two looks
+  // The flowers on screen break into particles that puff out, swirl, and gather into one
+  // small point: where the new look starts growing (the big lily's bud, or the bouquet's
+  // stems). Then the new look grows from there.
+  const MORPH_ARRIVE = 1.45, MORPH_END = 2.15, MP_MAX = 2400;
+  const MX = new Float32Array(MP_MAX), MY = new Float32Array(MP_MAX), MVX = new Float32Array(MP_MAX), MVY = new Float32Array(MP_MAX);
+  const MD = new Float32Array(MP_MAX), MSW = new Float32Array(MP_MAX), MTX = new Float32Array(MP_MAX), MTY = new Float32Array(MP_MAX);
+  const MC = new Float32Array(MP_MAX * 6), MCH = new Int16Array(MP_MAX * 2);
+  let morph = null;                          // { start, n }
+
+  function growPoint(v) {                    // grid position where look v starts growing
+    if (v === 2) { const w = lilyView(0); return project(w[0], w[1], LILY_YOFF, lilyScale(), 0, 0.03, 0); }
+    return project(0, 0.16, 2.2, bouquetScale(), 0, 0, 0);
+  }
+
+  function startMorph(time, toV) {
+    const rnd = mulberry32(Math.floor(time * 1000) + 17);
+    const n0 = cols * rows;
+    let cnt = 0, sx = 0, sy = 0;
+    for (let c = 0; c < n0; c++) if (WIN[c] >= 0) { cnt++; sx += c % cols; sy += Math.floor(c / cols); }
+    if (!cnt) return;
+    const cx0 = sx / cnt, cy0 = sy / cnt, stride = Math.max(1, Math.ceil(cnt / MP_MAX));
+    const [gx, gy] = growPoint(toV);
+    const tcol = toV === 2 ? [[255, 60, 34], [255, 200, 70]] : [[150, 232, 120], [255, 170, 210]];
+    let n = 0, seen = 0;
+    for (let c = 0; c < n0 && n < MP_MAX; c++) {
+      if (WIN[c] < 0 || (seen++ % stride)) continue;
+      const x = (c % cols) + 0.5, y = Math.floor(c / cols) + 0.5;
+      let dx = (x - cx0) / aspect, dy = y - cy0;
+      const dl = Math.hypot(dx, dy) || 1;
+      const a = Math.atan2(dy / dl, dx / dl) + (rnd() - 0.5) * 1.4, sp = rows * (0.05 + 0.12 * rnd());
+      MX[n] = x; MY[n] = y; MVX[n] = Math.cos(a) * sp * aspect; MVY[n] = Math.sin(a) * sp - rows * 0.03;
+      MD[n] = rnd() * 0.4; MSW[n] = (rnd() - 0.5) * rows * 0.3;
+      const ga = rnd() * TAU, gr = rnd() * 1.6;
+      MTX[n] = gx + Math.cos(ga) * gr * aspect; MTY[n] = gy + Math.sin(ga) * gr;
+      const tc = tcol[rnd() < 0.7 ? 0 : 1];
+      MC[n * 6] = RGB[c * 3]; MC[n * 6 + 1] = RGB[c * 3 + 1]; MC[n * 6 + 2] = RGB[c * 3 + 2];
+      MC[n * 6 + 3] = tc[0]; MC[n * 6 + 4] = tc[1]; MC[n * 6 + 5] = tc[2];
+      MCH[n * 2] = IDX[c];
+      MCH[n * 2 + 1] = toV === 2 ? POLLEN_IDX[n % POLLEN_IDX.length] : STAR_IDX[2 + (n & 1)];
+      n++;
+    }
+    morph = { start: time, n };
+  }
+
+  function drawMorph(s) {
+    const burst = 1 - Math.pow(1 - Math.min(1, s / 0.6), 3);
+    for (let i = 0; i < morph.n; i++) {
+      const bx = MX[i] + MVX[i] * burst, by = MY[i] + MVY[i] * burst;
+      const q = smoothstep((s - 0.28 - MD[i]) / 0.95);
+      const dx = MTX[i] - bx, dy = MTY[i] - by, dl = Math.hypot(dx / aspect, dy) || 1;
+      const sw = MSW[i] * Math.sin(Math.PI * q) / dl;           // a curly path on the way in
+      const x = bx + dx * q - dy * sw * aspect, y = by + dy * q + (dx / aspect) * sw;
+      const fade = 1 - smoothstep((s - MORPH_ARRIVE - 0.05 + MD[i] * 0.3) / 0.5);
+      if (fade <= 0) continue;
+      const c = Math.floor(x), r = Math.floor(y);
+      if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+      const b = fade * (0.8 + 0.2 * Math.sin(18 * s + i));
+      const o = i * 6;
+      setCell(r * cols + c, MCH[i * 2 + (q > 0.55 ? 1 : 0)],
+              (MC[o] + (MC[o + 3] - MC[o]) * q) * b, (MC[o + 1] + (MC[o + 4] - MC[o + 1]) * q) * b, (MC[o + 2] + (MC[o + 5] - MC[o + 2]) * q) * b);
     }
   }
 
@@ -1345,25 +1586,53 @@
     musicPause(p);
   }
 
-  // "Re-bloom" button: shows once the lilies are open, regrows the bouquet (no cat replay)
+  // two looks: 1 = the bouquet, 2 = one big lily written in "lily let it bloom".
+  // sceneStart is the time the current look began growing (later than t during a switch).
+  let variant = 1, sceneStart = B0, wantSwitch = false;
+  function resetScene() { sceneStart = B0; morph = null; wantSwitch = false; }
+
+  // "Re-bloom" button: shows once the lilies are open, regrows the flowers (no cat replay).
+  // The little lily button next to it switches between the two looks.
   const rebloomBtn = document.getElementById("rebloom");
+  const swapBtn = document.getElementById("lilyswap");
   const BLOOMED_AT = 9.5;          // bouquet seconds until (nearly) every lily is open
   let buttonShown = false;
   function setButton(show) {
-    if (!rebloomBtn || show === buttonShown) return;
+    if (show === buttonShown) return;
     buttonShown = show;
-    rebloomBtn.classList.toggle("show", show);
-    rebloomBtn.tabIndex = show ? 0 : -1;
+    for (const b of [rebloomBtn, swapBtn]) {
+      if (!b) continue;
+      b.classList.toggle("show", show);
+      b.tabIndex = show ? 0 : -1;
+    }
+  }
+  function setSwapLabel() {
+    if (!swapBtn) return;
+    swapBtn.dataset.next = variant === 1 ? "2" : "1";
+    swapBtn.setAttribute("aria-label", variant === 1 ? "Switch to the big red lily" : "Switch back to the bouquet");
   }
   function rebloom() {
     if (!started || leaving) return;     // only on the flowers page
     t = B0;
+    resetScene();
     held = 0;
     setPaused(false);
     setButton(false);
     musicRestart();
   }
   if (rebloomBtn) rebloomBtn.addEventListener("click", rebloom);
+  function swapLilies() {
+    if (!started || leaving || morph || !buttonShown) return;
+    wantSwitch = true;                   // the next frame turns what's on screen into particles
+    setPaused(false);
+    setButton(false);
+    swapBtn.classList.remove("spin"); void swapBtn.offsetWidth; swapBtn.classList.add("spin");
+  }
+  if (swapBtn) {
+    swapBtn.addEventListener("click", swapLilies);
+    swapBtn.addEventListener("animationend", (e) => { if (e.animationName === "lily-spin") swapBtn.classList.remove("spin"); });
+  }
+  setSwapLabel();
 
   function renderFrame(time) {
     IDX.fill(0); RGB.fill(0);
@@ -1373,10 +1642,23 @@
       setButton(false);
       if (started) musicStop();
     } else {
-      const tb = INTRO ? time - INTRO_END : time;
-      drawBouquet(bouquet, tb);
-      drawMessage(tb);
-      setButton(!leaving && tb > BLOOMED_AT);
+      const tb = time - sceneStart;
+      if (tb >= 0) {
+        if (variant === 1) drawBouquet(bouquet, tb); else drawLily(tb);
+        drawMessage(tb);
+      }
+      if (wantSwitch) {
+        wantSwitch = false;
+        if (tb >= 0) {
+          startMorph(time, 3 - variant);
+          if (morph) { variant = 3 - variant; sceneStart = time + MORPH_ARRIVE; setSwapLabel(); }
+        }
+      }
+      if (morph) {
+        const s = time - morph.start;
+        if (s >= MORPH_END || s < 0) morph = null; else drawMorph(s);
+      }
+      setButton(!leaving && !morph && time - sceneStart > (variant === 1 ? BLOOMED_AT : LILY_BLOOMED));
       if (started) musicStart();
     }
     compose();
@@ -1411,7 +1693,7 @@
     if (e.code === "Space" && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)) {
       setPaused(!paused); e.preventDefault();
     }
-    if (e.key === "r" || e.key === "R") { t = 0; held = 0; setPaused(false); if (!INTRO) musicRestart(); }
+    if (e.key === "r" || e.key === "R") { t = 0; resetScene(); held = 0; setPaused(false); if (!INTRO) musicRestart(); }
   });
 
   // background tab: the animation stops, so the song waits too (and they stay in sync)
@@ -1420,8 +1702,11 @@
     if (document.hidden) music.player.pauseVideo(); else music.player.playVideo();
   });
 
-  // debugging / screenshots: window.renderAt(seconds) draws one frame and pauses
-  window.renderAt = (sec) => { setPaused(true); t = sec; renderFrame(t); };
+  // debugging / screenshots: window.renderAt(seconds[, look 1|2]) draws one frame and pauses
+  window.renderAt = (sec, look) => {
+    if (look === 1 || look === 2) { variant = look; setSwapLabel(); }
+    resetScene(); setPaused(true); t = sec; renderFrame(t);
+  };
   window.musicState = () => ({
     ready: music.ready, failed: music.failed, want: music.want, playing: music.playing,
     fade: +music.fade.toFixed(2), volume: music.sentVol, muted: music.sentMute,
@@ -1517,6 +1802,7 @@
       cameFromHome = false;
       stopMusic();
       t = 0; held = 0;
+      variant = 1; resetScene(); setSwapLabel();   // next visit starts with the bouquet again
       renderFrame(0);                    // just the stars again
       canvas.classList.remove("leaving");
       gateWaiting = true;
@@ -1561,6 +1847,7 @@
       const s0 = sparkle;                // leave the twinkle's random sequence untouched
       if (INTRO) drawIntro(WALK_IN + 1.3);
       drawBouquet(bouquet, 8);
+      drawLily(8);
       sparkle = s0;
     }, { timeout: 3000 });
     gateWaiting = true;
