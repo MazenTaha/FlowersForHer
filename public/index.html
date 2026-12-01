@@ -573,10 +573,52 @@
       padding: 16px;
       text-align: center;
     }
+    /* Related flower actions share one responsive row, above the device safe area. */
+    #flower-controls {
+      position: fixed;
+      z-index: 5;
+      inset-inline: 12px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #flower-controls > * { pointer-events: auto; flex-shrink: 0; }
+    #flower-controls #rebloom,
+    #flower-controls #lilyswap,
+    #flower-controls #sound {
+      position: relative;
+      inset: auto;
+      box-sizing: border-box;
+      min-height: 44px;
+    }
+    #flower-controls #rebloom { padding: 10px 20px; transform: translateY(12px); }
+    #flower-controls #rebloom.show { transform: none; }
+    #flower-controls #rebloom:active { transform: translateY(2px) scale(0.97); }
+    #flower-controls #sound { padding: 0; }
+    #flower-controls #mute { width: 42px; height: 42px; }
+    @media (max-width: 420px) {
+      #flower-controls { gap: 8px; }
+      #flower-controls #rebloom { padding-inline: 14px; font-size: 16px; }
+      #flower-controls #volume { max-width: 60px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #flower-controls *, #flower-controls *::after { transition: none; animation: none; }
+    }
   </style>
 </head>
 <body>
   <canvas id="c" role="img" aria-label="A calico cat says hello, then a bouquet of lilies blooms"></canvas>
+  <button id="gate" type="button" hidden><span class="flower" aria-hidden="true">🌸</span><span class="hint">tap to open</span></button>
+  <button id="home" class="home-btn" type="button" hidden aria-label="Back to the folder" title="Home">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 11 12 4l8.5 7"/>
+      <path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>
+    </svg>
+  </button>
+  <div id="flower-controls" role="group" aria-label="Flower controls">
   <button id="rebloom" type="button">Re-bloom</button>
   <button id="lilyswap" type="button" data-next="2" aria-label="Switch to the yellow tulips" title="Switch flowers">
     <svg class="ico-tulip" viewBox="0 0 24 24" aria-hidden="true">
@@ -597,13 +639,6 @@
       <circle class="heart" cx="12" cy="12" r="2.4"/>
     </svg>
   </button>
-  <button id="gate" type="button" hidden><span class="flower" aria-hidden="true">🌸</span><span class="hint">tap to open</span></button>
-  <button id="home" class="home-btn" type="button" hidden aria-label="Back to the folder" title="Home">
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3.5 11 12 4l8.5 7"/>
-      <path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>
-    </svg>
-  </button>
   <div id="sound" hidden data-level="2">
     <button id="mute" type="button" aria-label="Mute music" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -614,6 +649,7 @@
       </svg>
     </button>
     <input id="volume" type="range" min="0" max="100" step="1" value="70" aria-label="Music volume">
+  </div>
   </div>
   <div id="yt"><div id="yt-player"></div></div>
   <div id="welcome" hidden></div>
