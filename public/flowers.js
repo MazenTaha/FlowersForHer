@@ -493,11 +493,17 @@
   // A bunch of yellow tulips wrapped in kraft paper with cream tissue and a white satin bow.
   // Cupped six-petal heads in gold, lemon, butter and sunflower yellow (two with orange
   // flamed edges): a few closed buds, most half open, some wide open showing dark stamens.
-  // Broad blue-green leaves, sprigs of baby's breath, petals drifting down, and little
+  // Broad blue-green leaves, sprigs of baby's breath, a shower of falling petals, and little
   // glints of light that twinkle on the petals.
   const TU_NU = 24, TU_NV = 11, TU_NT = 110;
   const TULIP_YOFF = 2.3;
   const TULIP_BLOOMED = 9.8;                 // seconds until they're open (the buttons come back)
+  const PETAL_BURST = 9.4;                   // the bouquet has finished opening: petals start to fall
+  const PETAL_G = 1.5, PETAL_DRAG = 0.55;    // falling petals: gravity, and how quickly the air slows them
+  const PETAL_COL = [                        // petal colour at the base, and at the tip
+    [[255, 206, 44], [255, 238, 150]], [[255, 228, 96], [255, 248, 200]], [[244, 214, 120], [255, 242, 196]],
+    [[255, 184, 30], [255, 226, 110]], [[255, 160, 52], [255, 214, 90]],
+  ];
   const tulipScale = () => Math.min(rows / 5.5, cols / (4.8 * aspect));
   const tulipView = (t) => [0.22 * Math.sin(TAU * t / 20), 0.16];
   const TULIP_PAL = [                        // petal body, pale tip/edge, green-yellow base
@@ -598,6 +604,26 @@
       }
       return sprig;
     });
+    // falling petals. The burst: a handful shaken loose from the outer heads, one after another,
+    // popping up and out before they flutter down. The rain: petals that keep falling from the top
+    const petal = (o) => {
+      const c = PETAL_COL[Math.floor(U(0, PETAL_COL.length * 0.999))];
+      return Object.assign({ col: c[0], tip: c[1], size: U(0.85, 1.3), spin: U(1.2, 2.1) * (U(0, 1) < 0.5 ? -1 : 1), ph: U(0, TAU) }, o);
+    };
+    const outer = H.map((h, i) => i).filter((i) => Math.abs(H[i][0]) > 0.9 || H[i][1] > 3.6);
+    b.burst = [];
+    for (let k = 0; k < 11; k++) {
+      const f = outer[(k * 5) % outer.length], [x, y, z] = b.head0[f], a = b.axis0[f], sp = U(1.1, 1.9);
+      b.burst.push(petal({
+        t0: PETAL_BURST + k * 0.09 + U(0, 0.05),
+        p: [x + a[0] * 0.3, y + a[1] * 0.3, z + a[2] * 0.3],
+        v: [a[0] * sp + Math.sign(x || U(-1, 1)) * U(0.2, 0.6), a[1] * sp + U(0.8, 1.5), a[2] * sp * 0.5],
+      }));
+    }
+    b.rain = [];
+    for (let k = 0; k < 16; k++) {
+      b.rain.push(petal({ period: U(6.5, 9.5), delay: 0.8 + k * 0.45 + U(0, 0.3), lane: (k * 0.618 + U(0, 0.08)) % 1, z: U(0.2, 1.1) }));
+    }
     return b;
   }
 
@@ -817,25 +843,48 @@
       }
     }
 
-    // ---- a few petals drifting down, turning in the air
-    for (let i = 0; i < 5; i++) {
-      let p = (t - 7 - i * 2.3) / 11;
-      if (p < 0) continue;
-      p -= Math.floor(p);
-      const px = -1.9 + i * 0.95 + 0.45 * Math.sin(1.3 * t + i * 2), py = 5.3 - 6.0 * p, pz = 0.7 + 0.3 * Math.sin(0.8 * t + i);
-      const a1 = t * 1.6 + i, a2 = t * 1.1 + i * 1.7;
-      const ux = Math.cos(a1), uy = Math.sin(a1) * 0.5, uz = Math.sin(a1) * 0.85;
-      const vx = -Math.sin(a2) * 0.6, vy = Math.cos(a2), vz = Math.sin(a2) * 0.4;
-      for (let a = 0; a < 7; a++) {
-        const s = a / 6, wdt = 0.09 * Math.sin(Math.PI * Math.pow(s, 0.8));
-        for (let b2 = 0; b2 < 4; b2++) {
-          const w = (-1 + 2 * b2 / 3) * wdt, l = (s - 0.5) * 0.22, q = (a * 4 + b2) * 3;
-          GP[q] = px + ux * l + vx * w; GP[q + 1] = py + uy * l + vy * w; GP[q + 2] = pz + uz * l + vz * w + 0.04 * w * w * 40;
-          GC[q] = 255; GC[q + 1] = 214 + 30 * s; GC[q + 2] = 60 + 80 * s;
-        }
+    // ---- yellow petals: once the bouquet has finished opening it shakes a handful loose (they
+    // pop out of the heads and flutter down), and from then on petals keep falling from the top
+    if (t >= PETAL_BURST) {
+      const sc = tulipScale(), halfH = rows / (2 * sc), halfW = cols / (2 * sc * aspect);
+      const top = TULIP_YOFF + halfH + 0.35, bottom = TULIP_YOFF - halfH - 0.35;
+      for (let i = 0; i < B.burst.length; i++) {
+        const P = B.burst[i], s = t - P.t0;
+        if (s < 0) continue;
+        const e = 1 - Math.exp(-s / PETAL_DRAG);
+        const y = P.p[1] + (P.v[1] + PETAL_G * PETAL_DRAG) * PETAL_DRAG * e - PETAL_G * PETAL_DRAG * s;
+        if (y < bottom) continue;
+        const x = P.p[0] + P.v[0] * PETAL_DRAG * e + 0.22 * Math.sin(2.2 * s + P.ph) * Math.min(1, s);
+        const z = P.p[2] + P.v[2] * PETAL_DRAG * e;
+        drawPetal(x, y, z, t, P, 900 + i);
       }
-      emitGrid(7, 4, -1, 800 + i);
+      for (let i = 0; i < B.rain.length; i++) {
+        const P = B.rain[i], c = (t - PETAL_BURST - P.delay) / P.period;
+        if (c < 0) continue;
+        const k = Math.floor(c), p = c - k;
+        const lane = (P.lane + 0.37 * k) % 1;                 // a new spot across the top each time
+        const x = (lane * 2 - 1) * halfW * 0.92 + 0.3 * Math.sin(1.4 * t + P.ph);
+        const y = top - (top - bottom) * p, z = P.z + 0.25 * Math.sin(0.7 * t + P.ph);
+        drawPetal(x, y, z, t, P, 920 + i);
+      }
     }
+  }
+
+  // one petal: a little curved blade, turning over as it falls
+  function drawPetal(px, py, pz, t, P, id) {
+    const a1 = t * P.spin + P.ph, a2 = t * P.spin * 0.7 + P.ph * 1.7;
+    const ux = Math.cos(a1), uy = Math.sin(a1) * 0.5, uz = Math.sin(a1) * 0.85;
+    const vx = -Math.sin(a2) * 0.6, vy = Math.cos(a2), vz = Math.sin(a2) * 0.4;
+    const L = 0.22 * P.size, W = 0.09 * P.size, c0 = P.col, c1 = P.tip;
+    for (let a = 0; a < 7; a++) {
+      const s = a / 6, wdt = W * Math.sin(Math.PI * Math.pow(s, 0.8));
+      for (let b2 = 0; b2 < 4; b2++) {
+        const w = (-1 + 2 * b2 / 3) * wdt, l = (s - 0.5) * L, q = (a * 4 + b2) * 3;
+        GP[q] = px + ux * l + vx * w; GP[q + 1] = py + uy * l + vy * w; GP[q + 2] = pz + uz * l + vz * w + 1.6 * w * w;
+        GC[q] = c0[0] + (c1[0] - c0[0]) * s; GC[q + 1] = c0[1] + (c1[1] - c0[1]) * s; GC[q + 2] = c0[2] + (c1[2] - c0[2]) * s;
+      }
+    }
+    emitGrid(7, 4, -1, id);
   }
 
   // glints: little stars of light that twinkle on the petals, here and there

@@ -3,7 +3,8 @@
 An animated ASCII lily bouquet website.
 
 It opens on a little blue folder labelled **"For Asmaa"**. Tap it and three papers come
-out: the **"Flowers for u"** card (a peek at the bouquet, a little note and the song),
+out: the **"Flowers for u"** card (a peek at the bouquet with a shiny yellow **"New bouquet
+added"** sticker for the tulips, a little note and the song),
 the **"Hunter License"** card (a thank-you for Hunter × Hunter, with a peek at the license), and an
 **"Upcoming"** placeholder card (skeleton picture and lines, a "soon" badge). Tapping the Flowers card
 opens the flowers page; tapping the Hunter License card opens the license page, where the license is a
@@ -63,7 +64,8 @@ regrows the bouquet from the start (without replaying the cat). Next to it, a li
 that swirl together at the bottom, and from there a bouquet grows in kraft paper with cream
 tissue and a white satin bow: tulips in gold, lemon, butter and sunflower yellow (some
 buds, some open cups with dark stamens, two with orange flamed edges), broad blue-green
-leaves, baby's breath, petals drifting down and little glints on the petals. Tap it again
+leaves, baby's breath and little glints on the petals. Once it has finished opening, the
+bouquet shakes a handful of yellow petals loose, and from then on petals keep falling. Tap it again
 to go back to the lilies. The small **home**
 button in the top-left corner fades the flowers and the song out and brings the folder
 back.
