@@ -228,6 +228,60 @@
       -webkit-user-drag: none;
     }
     .fl-pic .up-spark { color: #fff4e6; opacity: 0.9; }
+    /* "New bouquet added": a buttery sticker on the picture, a little tilted, with a tulip, a
+       soft golden glow, a shine that glides across it now and then and a twinkle at its corner.
+       It only moves while the folder is open. Only the shine and the twinkle animate (transform and
+       opacity, so the GPU does it), and both sit above the text: anything drawn on top of a GPU
+       layer gets a layer of its own, which here would leave the text blurry */
+    .fl-new {
+      position: absolute; z-index: 2;
+      left: 5%; bottom: 8%;
+      display: block;
+      line-height: 1;
+      pointer-events: none;
+      transform: rotate(-4deg);
+      transform-origin: 0 100%;
+    }
+    .fl-new-pill {
+      position: relative;
+      display: inline-flex; align-items: center; gap: calc(2.2px * var(--folder-scale));
+      padding: calc(2.2px * var(--folder-scale)) calc(6px * var(--folder-scale)) calc(2.2px * var(--folder-scale)) calc(3.6px * var(--folder-scale));
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fffbe3, #ffe57d 55%, #ffcb3d);
+      box-shadow: inset 0 calc(0.8px * var(--folder-scale)) 0 rgba(255, 255, 255, 0.8),
+                  0 calc(2px * var(--folder-scale)) calc(5px * var(--folder-scale)) rgba(0, 0, 0, 0.45),
+                  0 0 calc(9px * var(--folder-scale)) rgba(255, 214, 70, 0.45);
+      color: var(--navy);
+      font-size: calc(6.6px * var(--folder-scale));
+      white-space: nowrap;
+    }
+    .fl-new-glint { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+    .fl-new-glint::before {              /* the shine */
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.85) 50%, transparent 70%);
+      transform: translateX(-110%);
+      animation: fl-new-shine 4.2s ease-in-out 0.6s infinite paused;
+    }
+    .fl-new svg { flex: none; width: calc(10px * var(--folder-scale)); height: calc(10px * var(--folder-scale)); }
+    .fl-new .cup { fill: #ffbe1a; stroke: rgba(122, 72, 0, 0.55); stroke-width: 0.7; stroke-linejoin: round; }
+    .fl-new .cup-in { fill: #fff1a6; }
+    .fl-new .stem { fill: none; stroke: #5fae55; stroke-width: 1.7; stroke-linecap: round; }
+    .fl-new .leaf { fill: #5fae55; }
+    .fl-new::after {                     /* a tiny twinkle at the sticker's corner */
+      content: "✦";
+      position: absolute;
+      top: calc(-4px * var(--folder-scale)); right: calc(-3.5px * var(--folder-scale));
+      color: #fff6c8;
+      font-size: calc(7px * var(--folder-scale));
+      text-shadow: 0 0 calc(3px * var(--folder-scale)) rgba(255, 220, 90, 0.9);
+      animation: fl-new-twinkle 2.2s ease-in-out infinite paused;
+    }
+    .folder-root[data-open] .fl-new-glint::before, .folder-root[data-open] .fl-new::after { animation-play-state: running; }
+    @keyframes fl-new-twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+    @keyframes fl-new-shine { 0% { transform: translateX(-110%); } 45%, 100% { transform: translateX(110%); } }
+    @media (prefers-reduced-motion: reduce) { .fl-new-glint::before, .fl-new::after { animation: none; } }
     .up-title.fl-title { font-size: calc(10.4px * var(--folder-scale)); white-space: nowrap; color: var(--navy); }
     .fl-desc {
       flex: none;

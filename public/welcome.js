@@ -74,12 +74,21 @@
   }
 
   // ---------------------------------------------------------------- the papers
-  // the one real card: the bouquet, its name, a little note, and the song
+  // a little yellow tulip, for the "New bouquet added" sticker
+  const tulip = h("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" },
+    h("path", { className: "leaf", d: "M12 21.5c-3.2-.6-5.3-2.6-6-5.4 2.7.2 4.8 1.7 6 4.1z" }),
+    h("path", { className: "stem", d: "M12 14.5v8" }),
+    h("path", { className: "cup", d: "M6.6 6.2c-.4 4.6 1.6 8.4 5.4 8.4s5.8-3.8 5.4-8.4l-2.6 2.3L12 3.6 9.2 8.5z" }),
+    h("path", { className: "cup-in", d: "M9.2 8.5 12 3.6l2.8 4.9c-.3 2.6-1.3 4.3-2.8 4.3s-2.5-1.7-2.8-4.3z" }));
+
+  // the one real card: the bouquet, its name, a little note, and the song. A sticker on the
+  // picture says there's a new bouquet inside (the yellow tulips, behind the flower button)
   const flowers = h("div", { className: "paper polaroid" },
     h("span", { className: "fl-pic" },
       h("img", { src: "bouquet.webp", alt: "A bouquet of ASCII lilies", draggable: false }),
       h("span", { className: "up-spark s1", "aria-hidden": "true" }, "✦"),
-      h("span", { className: "up-spark s2", "aria-hidden": "true" }, "✦")),
+      h("span", { className: "up-spark s2", "aria-hidden": "true" }, "✦"),
+      h("span", { className: "fl-new" }, h("span", { className: "fl-new-pill" }, tulip, h("span", null, "New bouquet added"), h("span", { className: "fl-new-glint", "aria-hidden": "true" })))),
     h("span", { className: "up-row" },
       h("span", { className: "up-title fl-title" }, "Flowers for u")),
     h("span", { className: "fl-desc" }, "A little bouquet of lilies, blooming just for you"),
