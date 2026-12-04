@@ -44,7 +44,6 @@
       h(HoloCard, {
         image: IMAGE,
         alt: name ? `${name}'s Hunter License` : "A Hunter License",
-        preset: "shards",
         intensity: 0.7,
         frame: 4.5,
         edgeSparkle: 0.9,

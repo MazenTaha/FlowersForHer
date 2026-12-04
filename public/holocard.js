@@ -4,9 +4,10 @@
 // catch the light, and left alone it drifts slowly so the foil keeps shimmering.
 // Exposes window.HoloCard (a React component). Styles live in holocard.css.
 //
-// Props: image, backImage, alt, preset ('bursts' | 'stars' | 'shards' | 'cosmos' | 'rainbow' |
-// 'swirl' | 'glitter' | 'gold'), foilColor, intensity, scale, edgeSparkle, frame, glare,
-// tiltMax, hoverScale, radius, width, idle, shadow, className, style.
+// Trimmed to what the license uses: one foil, "shards" (cracked-glass facets), and no card
+// back to flip to. (The React Bits original also has other foils and a flippable back.)
+// Props: image, alt, foilColor, intensity, scale, edgeSparkle, frame, glare, tiltMax,
+// hoverScale, radius, width, idle, shadow, className, style.
 (() => {
   "use strict";
   const React = window.React;
@@ -14,7 +15,6 @@
   const h = React.createElement;
   const { useEffect, useRef, useState } = React;
 
-  const PRESETS = ["bursts", "stars", "shards", "cosmos", "rainbow", "swirl", "glitter", "gold"];
   const PERSPECTIVE = 1100;
   const CARD_RATIO = 63 / 88;
 
@@ -34,7 +34,6 @@ uniform float uAspect;
 uniform vec2 uTilt;
 uniform vec2 uLight;
 uniform float uDistance;
-uniform int uPreset;
 uniform float uIntensity;
 uniform float uScale;
 uniform float uEdge;
@@ -74,53 +73,6 @@ vec3 hue(float t) {
   return mix(c, vec3(0.95, 0.12, 0.3), smoothstep(0.85, 1.0, t));
 }
 
-Foil bursts(vec2 p) {
-  vec2 q = mat2(0.7071068, 0.7071068, -0.7071068, 0.7071068) * (p - vec2(0.5, 0.5 * uAspect)) / (0.283 / uScale);
-  vec2 d = fract(q) - 0.5;
-  float u = length(d) / 0.49;
-  float angle = atan(d.y, d.x);
-  if (u < 0.12) {
-    float ring = min(floor(u / 0.045 + 0.5), 2.0);
-    float count = max(1.0, ring * 6.0);
-    float spot = (floor(angle / TAU * count) + 0.5) / count * TAU;
-    vec2 dot = vec2(cos(spot), sin(spot)) * ring * 0.045;
-    float m = smoothstep(0.024, 0.012, length(d / 0.49 - dot));
-    return Foil(m, angle, 0.5, vec2(0.0));
-  }
-  bool inner = u < 0.66;
-  float slot = angle / TAU * (inner ? 56.0 : 72.0);
-  bool shifted = mod(floor(slot), 2.0) > 0.5;
-  vec2 band = inner ? (shifted ? vec2(0.45, 0.61) : vec2(0.33, 0.49)) : (shifted ? vec2(0.84, 0.99) : vec2(0.7, 0.85));
-  float across = abs(u - (band.x + band.y) * 0.5) / ((band.y - band.x) * 0.5);
-  float along = abs(fract(slot) - 0.5) * 2.0;
-  float width = inner ? 0.72 : 0.6;
-  float m = smoothstep(1.0, 0.78, across) * smoothstep(width, width - 0.2, along);
-  return Foil(m, angle, 0.5, vec2(0.0));
-}
-
-Foil stars(vec2 p) {
-  Foil best = Foil(0.0, 0.0, 0.0, vec2(0.0));
-  vec2 g = p / (0.08 / uScale);
-  vec2 base = floor(g);
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 id = base + vec2(float(i), float(j));
-      float pick = hash(id + 1.3);
-      vec2 d = g - (id + 0.5 + (hash2(id) - 0.5) * 0.55);
-      float m = smoothstep(0.07, 0.035, length(d));
-      if (pick < 0.62) {
-        float size = mix(0.16, 0.5, pow(hash(id + 9.0), 1.8));
-        float sector = TAU / (pick < 0.3 ? 4.0 : 5.0);
-        float k = abs(fract((atan(d.y, d.x) + hash(id + 4.0) * TAU) / sector) - 0.5) * 2.0;
-        float edge = size * mix(1.0, 0.36, pow(k, 0.6));
-        m = smoothstep(edge, edge * 0.8, length(d));
-      }
-      if (m > best.mask) best = Foil(m, hash(id + 6.0) * TAU, hash(id + 8.0), (hash2(id + 2.0) - 0.5) * 0.6);
-    }
-  }
-  return best;
-}
-
 Foil shards(vec2 p) {
   vec2 g = p * 19.0 * uScale;
   vec2 base = floor(g);
@@ -143,53 +95,6 @@ Foil shards(vec2 p) {
   float crack = smoothstep(0.015, 0.07, second - best);
   float shine = 0.25 + 0.75 * pow(hash(id + 7.7), 2.0);
   return Foil((0.2 + 0.8 * crack) * shine, hash(id + 3.17) * TAU, hash(id + 11.73), (hash2(id + 5.0) - 0.5) * 0.5);
-}
-
-Foil cosmos(vec2 p) {
-  Foil best = Foil(0.0, 0.0, 0.0, vec2(0.0));
-  vec2 g = p / (0.16 / uScale);
-  vec2 base = floor(g);
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 id = base + vec2(float(i), float(j));
-      vec2 d = g - (id + 0.5 + (hash2(id) - 0.5) * 0.7);
-      float size = mix(0.16, 0.52, hash(id + 2.0));
-      float r = length(d);
-      float m = max(smoothstep(0.05, 0.0, abs(r - size)), smoothstep(size, size - 0.04, r) * 0.22);
-      if (m > best.mask) best = Foil(m, hash(id + 6.0) * TAU + atan(d.y, d.x) * 0.5, hash(id + 1.0), (hash2(id + 4.0) - 0.5) * 0.5);
-    }
-  }
-  vec2 fine = p / (0.035 / uScale);
-  vec2 cell = floor(fine);
-  float dots = smoothstep(0.2, 0.1, length(fine - cell - 0.5 - (hash2(cell + 9.0) - 0.5) * 0.6)) * step(0.55, hash(cell + 2.0));
-  if (dots > best.mask) best = Foil(dots, hash(cell) * TAU, hash(cell + 3.0), (hash2(cell + 7.0) - 0.5) * 0.6);
-  return best;
-}
-
-Foil rainbow(vec2 p) {
-  return Foil(0.86 + 0.14 * hash(floor(p * 700.0 * uScale)), 0.2, 0.5, vec2(0.0));
-}
-
-Foil swirl(vec2 p) {
-  vec2 d = p - vec2(0.5, 0.42 * uAspect);
-  float angle = atan(d.y, d.x);
-  float rays = 0.55 + 0.45 * smoothstep(0.3, 0.7, abs(fract(angle / TAU * 60.0 * uScale) - 0.5) * 2.0);
-  return Foil(rays, angle, length(d), vec2(0.0));
-}
-
-Foil glitter(vec2 p) {
-  vec2 g = p * 72.0 * uScale;
-  vec2 cell = floor(g);
-  float size = mix(0.18, 0.4, hash(cell + 3.0));
-  float m = smoothstep(size, size * 0.55, length(fract(g) - 0.5 - (hash2(cell) - 0.5) * 0.5)) * step(0.25, hash(cell + 5.0));
-  return Foil(m, hash(cell + 7.0) * TAU, hash(cell + 9.0), (hash2(cell + 11.0) - 0.5) * 0.9);
-}
-
-Foil gold(vec2 p) {
-  Foil flake = glitter(p * 0.8);
-  if (flake.mask > 0.5) return flake;
-  float etch = 0.55 + 0.45 * smoothstep(0.2, 0.8, abs(fract((p.x * 0.6 + p.y) * 140.0 * uScale) - 0.5) * 2.0);
-  return Foil(etch, 0.9, 0.4, vec2(0.0));
 }
 
 vec3 sparkles(vec2 p, vec3 halfway, vec2 sweep, float awake) {
@@ -242,45 +147,20 @@ void main() {
   float shine = pow(max(halfway.z, 0.0), 80.0);
   float frame = 1.0 - smoothstep(uFrame - pixel, uFrame + pixel, -outside);
 
-  Foil f;
-  if (uPreset == 0) f = bursts(p);
-  else if (uPreset == 1) f = stars(p);
-  else if (uPreset == 2) f = shards(p);
-  else if (uPreset == 3) f = cosmos(p);
-  else if (uPreset == 4) f = rainbow(p);
-  else if (uPreset == 5) f = swirl(p);
-  else if (uPreset == 6) f = glitter(p);
-  else f = gold(p);
-
-  vec3 metal = uPreset == 7 ? vec3(1.0, 0.74, 0.38) * dot(uFoil, vec3(0.3333)) * 1.15 : uFoil;
-  vec4 look = uPreset == 0 ? vec4(0.25, 1.9, 0.12, 1.0)
-    : uPreset == 1 ? vec4(0.6, 1.4, 0.3, 1.0)
-    : uPreset == 2 ? vec4(0.9, 0.9, 0.6, 0.5)
-    : uPreset == 3 ? vec4(0.7, 1.2, 0.35, 0.85)
-    : uPreset == 4 ? vec4(0.0, 2.2, 0.0, 0.45)
-    : uPreset == 5 ? vec4(1.6, 0.3, 0.0, 0.4)
-    : uPreset == 6 ? vec4(0.9, 1.0, 0.6, 1.0)
-    : vec4(0.3, 1.0, 0.2, 0.95);
+  Foil f = shards(p);
+  // how the colour sweeps across the facets: along each facet, across the card, per-facet jitter,
+  // and how strongly the foil shows
+  vec4 look = vec4(0.9, 0.9, 0.6, 0.5);
   vec2 dir = vec2(cos(f.angle), sin(f.angle));
   float phase = dot(sweep, dir) * look.x + dot(sweep, vec2(0.8, 0.6)) * look.y + f.jitter * look.z;
-  float spoke = 1.0;
-  if (uPreset == 5) {
-    float facing = dot(normalize(sweep + 0.0001), dir);
-    phase = f.jitter * 2.4 + facing * 0.6 + length(sweep) * 0.8;
-    spoke = 0.3 + 0.7 * smoothstep(0.25, 0.95, abs(facing));
-  }
   vec3 tint = hue(phase);
-  if (uPreset == 7) tint = mix(tint, metal, 0.65);
   float glint = pow(max(dot(normalize(vec3(f.facet, 1.0)), halfway), 0.0), 24.0) * step(0.001, length(f.facet));
-  bool layered = uPreset == 2 || uPreset == 4 || uPreset == 5 || uPreset == 7;
-  vec3 foil = (layered ? tint : mix(tint, vec3(1.0), 0.12)) * (1.15 + 0.3 * sheen) + metal * glint * 1.2;
+  vec3 foil = tint * (1.15 + 0.3 * sheen) + uFoil * glint * 1.2;
   float tilted = smoothstep(0.02, 0.21, length(sin(uTilt)));
   float awake = mix(0.2, 1.0, tilted);
   float strength = uIntensity * f.mask * (1.0 - frame) * awake;
-  float band = uPreset == 5 ? spoke : layered ? 0.25 + 0.75 * smoothstep(0.3, 0.95, 0.5 + 0.5 * cos(phase * TAU * 0.5 + 1.3)) : 1.0;
-  vec3 color = layered
-    ? 1.0 - (1.0 - art) * (1.0 - clamp(foil * look.w * band * strength, 0.0, 1.0))
-    : mix(art, foil, clamp(strength * look.w, 0.0, 1.0));
+  float band = 0.25 + 0.75 * smoothstep(0.3, 0.95, 0.5 + 0.5 * cos(phase * TAU * 0.5 + 1.3));
+  vec3 color = 1.0 - (1.0 - art) * (1.0 - clamp(foil * look.w * band * strength, 0.0, 1.0));
   color += sparkles(p, halfway, sweep, mix(0.55, 1.0, tilted)) * uEdge * frame;
   color += uFoil * sheen * 0.12 * frame;
   color += vec3(sheen * 0.07 + shine * 0.3) * uGlare;
@@ -322,9 +202,7 @@ void main() {
 
   function HoloCard({
     image,
-    backImage,
     alt = "",
-    preset = "bursts",
     intensity = 0.85,
     scale = 1,
     edgeSparkle = 0.8,
@@ -348,16 +226,12 @@ void main() {
     const pointerRef = useRef({ x: 0.5, y: 0.5, inside: false });
     const wakeRef = useRef(null);
     const loadRef = useRef(null);
-    const flipRef = useRef(false);
     const foilRef = useRef({ key: null, rgb: null });
     const [ratio, setRatio] = useState(CARD_RATIO);
     const [ready, setReady] = useState(false);
-    const [flipped, setFlipped] = useState(false);
-    const flippable = Boolean(backImage);
 
     if (foilRef.current.key !== foilColor) foilRef.current = { key: foilColor, rgb: parseColor(foilColor) };
     settingsRef.current = {
-      preset: Math.max(0, PRESETS.indexOf(preset)),
       intensity: clamp(intensity, 0, 1),
       scale: clamp(scale, 0.25, 4),
       edgeSparkle: clamp(edgeSparkle, 0, 1),
@@ -369,7 +243,6 @@ void main() {
       hoverScale: clamp(hoverScale, 0.8, 1.3),
       idle,
     };
-    flipRef.current = flippable && flipped;
 
     useEffect(() => {
       if (wakeRef.current) wakeRef.current();
@@ -422,7 +295,7 @@ void main() {
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-          for (const name of ["uArt", "uSize", "uAspect", "uTilt", "uLight", "uDistance", "uPreset", "uIntensity",
+          for (const name of ["uArt", "uSize", "uAspect", "uTilt", "uLight", "uDistance", "uIntensity",
             "uScale", "uEdge", "uFrame", "uRadius", "uGlare", "uFoil", "uReady"]) {
             uniforms[name] = gl.getUniformLocation(program, name);
           }
@@ -435,7 +308,6 @@ void main() {
         lightX: 0.36, lightXV: 0,
         lightY: 0.26, lightYV: 0,
         lift: 1, liftV: 0,
-        turn: 0, turnV: 0,
         clock: Math.random() * 40,
       };
       let raf = 0;
@@ -460,10 +332,9 @@ void main() {
         gl.uniform1i(uniforms.uArt, 0);
         gl.uniform2f(uniforms.uSize, w, ht);
         gl.uniform1f(uniforms.uAspect, ht / w);
-        gl.uniform2f(uniforms.uTilt, (state.tiltX * Math.PI) / 180, ((state.tiltY + state.turn) * Math.PI) / 180);
+        gl.uniform2f(uniforms.uTilt, (state.tiltX * Math.PI) / 180, (state.tiltY * Math.PI) / 180);
         gl.uniform2f(uniforms.uLight, state.lightX, state.lightY);
         gl.uniform1f(uniforms.uDistance, PERSPECTIVE / Math.max(1, canvas.clientWidth));
-        gl.uniform1i(uniforms.uPreset, s.preset);
         gl.uniform1f(uniforms.uIntensity, s.intensity);
         gl.uniform1f(uniforms.uScale, s.scale);
         gl.uniform1f(uniforms.uEdge, s.edgeSparkle);
@@ -508,7 +379,6 @@ void main() {
           lightX = 0.5 + Math.sin(t * 0.41) * 0.42;
           lightY = 0.38 + Math.sin(t * 0.33 + 0.6) * 0.3;
         }
-        const turnTarget = flipRef.current ? 180 : 0;
         const steps = Math.ceil(dt / (1 / 240));
         const hs = dt / steps;
         for (let i = 0; i < steps; i++) {
@@ -517,18 +387,16 @@ void main() {
           spring(state, "lightX", lightX, 220, 30, hs);
           spring(state, "lightY", lightY, 220, 30, hs);
           spring(state, "lift", lift, 320, 30, hs);
-          if (reduce) { state.turn = turnTarget; state.turnV = 0; } else spring(state, "turn", turnTarget, 170, 20, hs);
         }
-        rotor.style.transform = `perspective(${PERSPECTIVE}px) scale(${state.lift}) rotateX(${state.tiltX}deg) rotateY(${state.tiltY + state.turn}deg)`;
+        rotor.style.transform = `perspective(${PERSPECTIVE}px) scale(${state.lift}) rotateX(${state.tiltX}deg) rotateY(${state.tiltY}deg)`;
         if (shadowRef.current) {
           shadowRef.current.style.transform = `translate(${-state.tiltY * 0.7}px, ${state.tiltX * 0.7}px) scale(${0.9 + (state.lift - 1) * 1.5})`;
         }
-        if (Math.cos(((state.tiltY + state.turn) * Math.PI) / 180) > -0.05) draw();
+        draw();
         const motion =
           Math.abs(state.tiltXV) +
           Math.abs(state.tiltYV) +
           Math.abs(state.liftV) * 40 +
-          Math.abs(state.turnV) +
           (Math.abs(state.lightXV) + Math.abs(state.lightYV)) * 60 +
           Math.abs(state.tiltX - targetX) +
           Math.abs(state.tiltY - targetY);
@@ -629,40 +497,24 @@ void main() {
       if (wakeRef.current) wakeRef.current();
     };
 
-    const toggle = () => {
-      if (flippable) setFlipped((value) => !value);
-    };
-
     return h("div", {
       ref: rootRef,
       className: `holo-card${className ? ` ${className}` : ""}`,
-      role: flippable ? "button" : "img",
-      tabIndex: flippable ? 0 : undefined,
+      role: "img",
       "aria-label": alt || undefined,
-      "aria-pressed": flippable ? flipped : undefined,
       "data-ready": ready ? "" : undefined,
-      "data-flippable": flippable ? "" : undefined,
       onPointerEnter: track,
       onPointerMove: track,
       onPointerDown: track,
       onPointerLeave: leave,
       onPointerCancel: leave,
-      onClick: toggle,
-      onKeyDown: (e) => {
-        if (!flippable || (e.key !== "Enter" && e.key !== " ")) return;
-        e.preventDefault();
-        if (!e.repeat) toggle();
-      },
       style: { "--hc-w": `${width}px`, "--hc-ratio": ratio, "--hc-radius": `${radius}px`, ...style },
     },
       shadow ? h("span", { ref: shadowRef, className: "holo-card__shadow", "aria-hidden": "true" }) : null,
       h("div", { ref: rotorRef, className: "holo-card__rotor" },
         h("div", { className: "holo-card__face holo-card__face--front" },
           image ? h("img", { src: image, alt: "", draggable: false }) : null,
-          h("canvas", { ref: canvasRef })),
-        flippable
-          ? h("div", { className: "holo-card__face holo-card__face--back" }, h("img", { src: backImage, alt: "", draggable: false }))
-          : null));
+          h("canvas", { ref: canvasRef }))));
   }
 
   window.HoloCard = HoloCard;
