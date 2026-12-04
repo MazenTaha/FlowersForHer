@@ -587,8 +587,7 @@
     }
     #flower-controls > * { pointer-events: auto; flex-shrink: 0; }
     #flower-controls #rebloom,
-    #flower-controls #lilyswap,
-    #flower-controls #sound {
+    #flower-controls #lilyswap {
       position: relative;
       inset: auto;
       box-sizing: border-box;
@@ -597,12 +596,9 @@
     #flower-controls #rebloom { padding: 10px 20px; transform: translateY(12px); }
     #flower-controls #rebloom.show { transform: none; }
     #flower-controls #rebloom:active { transform: translateY(2px) scale(0.97); }
-    #flower-controls #sound { padding: 0; }
-    #flower-controls #mute { width: 42px; height: 42px; }
     @media (max-width: 420px) {
       #flower-controls { gap: 8px; }
       #flower-controls #rebloom { padding-inline: 14px; font-size: 16px; }
-      #flower-controls #volume { max-width: 60px; }
     }
     @media (prefers-reduced-motion: reduce) {
       #flower-controls *, #flower-controls *::after { transition: none; animation: none; }
@@ -639,6 +635,7 @@
       <circle class="heart" cx="12" cy="12" r="2.4"/>
     </svg>
   </button>
+  </div>
   <div id="sound" hidden data-level="2">
     <button id="mute" type="button" aria-label="Mute music" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -649,7 +646,6 @@
       </svg>
     </button>
     <input id="volume" type="range" min="0" max="100" step="1" value="70" aria-label="Music volume">
-  </div>
   </div>
   <div id="yt"><div id="yt-player"></div></div>
   <div id="welcome" hidden></div>
