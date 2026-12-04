@@ -989,21 +989,14 @@
   // ================================================================= intro
   const WALK_IN = 2.3, TALK = 2.4, WALK_OUT = 1.9, INTRO_END = WALK_IN + TALK + WALK_OUT;   // ~6.6 s in all
   const CAL_WHITE = [250, 246, 238], CAL_ORANGE = [242, 150, 60], CAL_BLACK = [74, 64, 70];
-  const PINK = [255, 140, 172], EYE_GREEN = [135, 200, 95], EYE = [30, 22, 28], WHITE = [255, 255, 255];
+  const PINK = [255, 140, 172], WHITE = [255, 255, 255];
   const MOUTH = [110, 25, 45];
 
-  const ellipse = (cx, cy, rx, ry) => (X, Y) => ((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 <= 1;
-  const capsule = (ax, ay, bx, by, r) => (X, Y) => {
-    const dx = bx - ax, dy = by - ay;
-    const h = clamp(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1);
-    return (X - ax - h * dx) ** 2 + (Y - ay - h * dy) ** 2 <= r * r;
-  };
   const triangle = (p0, p1, p2) => (X, Y) => {
     const side = (a, b) => (X - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (Y - b[1]);
     const d1 = side(p0, p1), d2 = side(p1, p2), d3 = side(p2, p0);
     return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
   };
-  const both = (a, b) => (X, Y) => a(X, Y) && b(X, Y);
   const mul = (c, s) => [c[0] * s, c[1] * s, c[2] * s];
 
   // A chibi calico: big round head, fluffy cheeks, shiny eyes, little bean body.
@@ -1965,19 +1958,22 @@
     if (document.hidden) music.player.pauseVideo(); else music.player.playVideo();
   });
 
-  // debugging / screenshots: window.renderAt(seconds[, look 1|2]) draws one frame and pauses
-  window.renderAt = (sec, look) => {
-    if (look === 1 || look === 2) { variant = look; setSwapLabel(); }
-    resetScene(); setPaused(true); t = sec; renderFrame(t);
-  };
-  window.musicState = () => ({
-    ready: music.ready, failed: music.failed, want: music.want, playing: music.playing,
-    fade: +music.fade.toFixed(2), volume: music.sentVol, muted: music.sentMute,
-    priming: music.priming, primed: music.primed, held: +held.toFixed(2),
-    bouquetTime: +(t - B0).toFixed(2),
-    youtube: music.ready ? music.player.getPlayerState() : null,
-    at: music.ready ? +music.player.getCurrentTime().toFixed(1) : null,
-  });
+  // debugging / screenshots, only with ?debug in the address:
+  // window.renderAt(seconds[, look 1|2]) draws one frame and pauses; window.musicState() reports the song
+  if (params.has("debug")) {
+    window.renderAt = (sec, look) => {
+      if (look === 1 || look === 2) { variant = look; setSwapLabel(); }
+      resetScene(); setPaused(true); t = sec; renderFrame(t);
+    };
+    window.musicState = () => ({
+      ready: music.ready, failed: music.failed, want: music.want, playing: music.playing,
+      fade: +music.fade.toFixed(2), volume: music.sentVol, muted: music.sentMute,
+      priming: music.priming, primed: music.primed, held: +held.toFixed(2),
+      bouquetTime: +(t - B0).toFixed(2),
+      youtube: music.ready ? music.player.getPlayerState() : null,
+      at: music.ready ? +music.player.getCurrentTime().toFixed(1) : null,
+    });
+  }
 
   let running = false, ticking = false, leaving = false;
   function begin() {

@@ -1,6 +1,6 @@
 # Flowers For Her
 
-An animated ASCII lily bouquet website.
+An animated ASCII bouquet website: lilies, and a bunch of yellow tulips.
 
 It opens on a little blue folder labelled **"For Asmaa"**. Tap it and three papers come
 out: the **"Flowers for u"** card (a peek at the bouquet with a shiny yellow **"New bouquet
@@ -88,7 +88,7 @@ until YouTube is really playing (never more than 3 s). It loops while the bouque
 and starts again with **Re-bloom**.
 
 - Browsers only allow sound after a tap, so the page only starts when the "Flowers for
-  her" polaroid in the folder is tapped (or the plain **"tap to open"** screen, without
+  u" card in the folder is tapped (or the plain **"tap to open"** screen, without
   the folder). That tap works once YouTube has loaded (until then the hint says "one
   moment…"), and it starts the player (silently, to buffer). iPhones only allow the song later
   if the player was started during a tap, so this is what makes the first bloom play
